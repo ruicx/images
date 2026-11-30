@@ -5,10 +5,10 @@ set -euo pipefail
 test "$(uname -m)" = "x86_64"
 test "$(id -u)" -eq 1000
 test "$(id -un)" = "luciole"
-test "${DEFAULT_USER}" = "luciole"
+test "${SSH_USER}" = "luciole"
 test "${WORKSPACE_DIR}" = "/work"
 test "${PWD}" = "${WORKSPACE_DIR}"
-test "${SSH_MODE}" = "password"
+test "${SSH_MODE}" = "key-only"
 test "${PACKAGE_MIRROR}" = "upstream"
 command -v nvcc >/dev/null
 nvcc --version
@@ -42,20 +42,19 @@ command -v starship >/dev/null
 test -x "${HOME}/.fzf/bin/fzf"
 test -x "${HOME}/.local/bin/sheldon"
 test -x "${HOME}/.local/bin/zoxide"
-grep -Fx "PasswordAuthentication yes" /etc/ssh/sshd_config.d/99-dev-image.conf
+grep -Fx "PasswordAuthentication no" /etc/ssh/sshd_config.d/99-dev-image.conf
 grep -Fx "PermitRootLogin no" /etc/ssh/sshd_config.d/99-dev-image.conf
-grep -Fx "AllowUsers luciole" /etc/ssh/sshd_config.d/99-dev-image.conf
+grep -Fx "AllowUsers luciole" /etc/ssh/sshd_config.d/99-dev-image-user.conf
 if pgrep -x sshd >/dev/null; then
     echo "sshd must not run when the entrypoint is bypassed" >&2
     exit 1
 fi
 
-# Key-only mode must fail closed without a mounted key.
-set +e
-SSH_MODE=key-only /usr/local/bin/docker-entrypoint true
-status=$?
-set -e
-test "${status}" -eq 64
+# Key-only mode starts sshd with a notice when authorized_keys is empty.
+key_notice="$(SSH_MODE=key-only /usr/local/bin/docker-entrypoint true 2>&1)"
+printf '%s\n' "${key_notice}" | grep -Fq "SSH awaits a public key"
+pgrep -x sshd >/dev/null
+sudo -n pkill -x sshd
 
 # Key-only mode uses the manifest-selected non-root SSH account.
 printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGeneratedForSmokeTestOnly image-test' \

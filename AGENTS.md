@@ -11,9 +11,8 @@ Agents must prioritize correctness, reproducibility, and cache efficiency over a
 - **Declarative Source of Truth**: `src/<family>/image.yml` is the sole authority for image variants, build arguments, platforms, and dependency relationships. Never hardcode variant lists or bypass manifest definitions.
 - **Mandatory Pre-flight Validation**: Always run manifest validation after modifying any manifest, shared input, or schema:
   ```bash
-  uv run images validate
+  uv run image-kit validate
   uv run python -m tools.check_repository
-  # or: python -m image_kit validate
   ```
 - **Graph Integrity**: Build dependency graphs must remain strictly acyclic. Internal parents must cover every child platform; workers build only their own native architecture. Undeclared dependencies are forbidden.
 
@@ -34,9 +33,7 @@ Agents must prioritize correctness, reproducibility, and cache efficiency over a
 - **Installation Guidance**: Follow `.agents/skills/add-install-step/SKILL.md` for dependency additions, build input registration, smoke verification and documentation updates.
 
 - **Capability Naming (No Sequence Numbers)**: Shared installation scripts in `vendor/image-kit/scripts/` must be named after their functional capability (e.g., `cmake.sh`, `dev-tools.sh`, `ssh.sh`). Never use sequence numbers (such as `01-system.sh`).
-- **Explicit Manifest & Dockerfile Registration**: Every script consumed by an image family must be:
-  1. Declared in the `inputs` list of `src/<family>/image.yml`.
-  2. Explicitly copied and executed in `src/<family>/Dockerfile`.
+- **Explicit Dockerfile Registration & Auto-derived Inputs**: Every script consumed by an image family must be explicitly copied and executed in `src/<family>/Dockerfile`. `image-kit` automatically extracts non-`--from` `COPY` sources into manifest `inputs` (top-level `inputs` in `image.yml` is optional for extra non-`COPY` files).
 - **Optimal BuildKit Layer Caching**: Independently changeable capabilities must use adjacent `COPY + RUN` pairs:
   ```dockerfile
   COPY vendor/image-kit/scripts/dev/cmake.sh /tmp/scripts/cmake.sh
@@ -101,7 +98,7 @@ Agents must prioritize correctness, reproducibility, and cache efficiency over a
   ```
 - **Pre-commit Verification**: Before concluding any task, verify that manifests pass schema validation and all relevant tests pass:
   ```bash
-  uv run images validate
+  uv run image-kit validate
   uv run python -m tools.check_repository
   uv run ruff check .
   ```

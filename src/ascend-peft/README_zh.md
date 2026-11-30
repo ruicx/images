@@ -1,39 +1,52 @@
 # 昇腾 PEFT 训练镜像
 
-共享安装脚本和资源由固定提交的 `vendor/image-kit` 子模块提供。构建前在仓库根目录运行
-`git submodule update --init --recursive`。镜像配置和冒烟测试仍在本仓库维护。
+基于 [ascend](../ascend/README_zh.md) 的 ARM64 昇腾 910B 训练镜像，通过 `requirements.txt` 叠加 PEFT 微调依赖，同时严格保留父镜像的 PyTorch、TorchNPU 与 CANN 版本。
 
-此 ARM64 镜像在[昇腾开发镜像](../ascend/README_zh.md)之上增加一组精简的 PEFT 训练包。
-名为 `ascend_base` 的 Buildx 依赖会选取同一仓库版本构建的昇腾镜像。清单中必填的
-`base.image` 字段记录父镜像所用的上游 TorchNPU 镜像；Dockerfile 的直接基础镜像是内部依赖。
-英文说明见 [README.md](README.md)。
+> English documentation: [README.md](README.md)
 
-## 增加软件包
+## 镜像概览
 
-修改 `requirements.txt` 即可调整应用包集合。清单把该文件和
-`vendor/image-kit/scripts/python/ascend-python-packages.sh` 登记为输入，修改后会重建此镜像。Dockerfile 分别复制
-依赖清单和安装脚本，并在独立的缓存层安装。安装脚本使用父镜像中的
-`/opt/image-python/base-constraints.txt` 上游包约束，安装后运行 `ascend-pip-check`。
-若新包要求替换上游包，依赖解析会失败，而不会更改 TorchNPU 或 CANN。
+| 属性 | 说明 |
+| --- | --- |
+| 镜像地址 | `ghcr.io/ruicx/ascend-peft:2.14.0-cann9.2.0-910b-ubuntu22.04-py3.12` |
+| 支持平台 | `linux/arm64` |
+| 基础镜像 | [ascend](../ascend/README_zh.md)（通过 `ascend_base` 继承 `2.14.0-cann9.2.0-910b-ubuntu22.04-py3.12`） |
+| 默认用户 / 工作目录 / Shell | `root` / `/work` / Bash（登录 shell 为 `zsh`，继承自父镜像） |
+| 默认 SSH 模式 | `key-only`（`SSH_USER=root`，继承自父镜像） |
 
-应用包有意不固定版本。构建时，pip 在父镜像的上游包约束内解析兼容版本，包括与继承的
-PyTorch 兼容的 TorchVision。父镜像的 PyTorch 和 TorchNPU 版本保持不变；若依赖无法同时
-满足，构建会失败。包集合取自 `minifly` 的训练依赖。此镜像不安装 `minifly` 项目本身、
-它指向 CUDA 的 uv 包源、模型权重或训练数据。先在项目侧调整 PyTorch 包源以适配昇腾，
-再从项目源码安装。应用包和传递 Python 依赖都在构建时解析，重新构建可能选取不同版本。
-若需复用特定训练环境，请使用已发布镜像的不可变标签。
+## 快速开始
 
-## 验证与使用
+宿主机需具备昇腾 910B 驱动与 Ascend Docker Runtime（详见[父镜像指南](../ascend/README_zh.md#快速开始)）：
 
-ARM64 CI 冒烟测试无需 NPU 设备，只检查包元数据及现有的昇腾依赖诊断。测试会将实际安装的
-PyTorch 和 TorchNPU 完整版本与父镜像的 `base-constraints.txt` 比较，允许父镜像升级，
-但此镜像更改这些版本会导致测试失败。在目标服务器上，
-先运行父镜像的 NPU 测试，再运行一次真实的 PEFT 前向、反向训练步骤及所选 VLA 训练脚本。
-仅完成软件包安装不能证明 VLA 模型的算子能在昇腾上运行。
+```bash
+IMAGE=ghcr.io/ruicx/ascend-peft:2.14.0-cann9.2.0-910b-ubuntu22.04-py3.12
+docker pull "$IMAGE"
+docker run --rm -it --runtime=ascend -e ASCEND_VISIBLE_DEVICES=0 \
+  -e SSH_MODE=disabled --shm-size=8g -v "${PWD}:/work" "$IMAGE"
+```
 
-通过仓库的清单和 Bake 流程构建；`ascend-peft` 目标会包含它的 `ascend` 依赖。训练时使用
-已发布镜像的不可变标签。Ascend Docker Runtime、设备选择、共享内存和 SSH 等容器启动参数
-与[父镜像指南](../ascend/README_zh.md)一致。继承的默认用户为 root；按该指南限制可写的宿主机
-挂载目录和 SSH 访问。
+也可通过本地 [docker-compose.yml](docker-compose.yml) 启动常驻容器（挂载 `./mount` 到 `/work`，`${SSH_CONFIG_DIR:-./secret}` 只读挂载到 `/root/.ssh`）：
 
-发布名称由 YAML `name` 决定，不要求与目录名相同，并使用显式 variant 通道。已验证构建标签为 `<variant>-<sha12>-<run-id>-<attempt>`；正式 `<variant>-vMAJOR.MINOR.PATCH` 标签从成功的 main 发布收据提升。所有必需原生任务通过后才更新公开标签，历史制品保留。
+```bash
+sudo install -d -o root -g root -m 0700 src/ascend-peft/secret
+# 可选：添加公钥以启用 SSH 登录
+# sudo install -o root -g root -m 0600 ~/.ssh/id_ed25519.pub src/ascend-peft/secret/authorized_keys
+export ASCEND_VISIBLE_DEVICES=0
+docker compose -f src/ascend-peft/docker-compose.yml up -d
+```
+
+## 软件包与约束策略
+
+- 修改 [requirements.txt](requirements.txt) 可调整应用依赖（当前包含 `accelerate`、`huggingface-hub`、`peft`、`transformers`、`torchvision`，源自 `minifly` 训练依赖，但不内置 `minifly` 本体、CUDA 专属源、模型权重或数据集）。
+- 安装脚本 `vendor/image-kit/scripts/python/ascend-python-packages.sh` 会严格应用父镜像的 `/opt/image-python/base-constraints.txt` 并执行 `ascend-pip-check`，任何试图替换 PyTorch、TorchNPU 或 CANN 的依赖都会导致构建失败。
+- 由于应用依赖未锁死小版本，训练复现请锁定不可变的 `<variant>-<sha12>-<run-id>-<attempt>` 标签或 digest。
+
+## 验证与本地构建
+
+在原生 ARM64 宿主机仓库根目录执行（自动通过 `ascend_base` 构建并测试本地 `ascend`）：
+
+```bash
+image-kit build ascend-peft
+```
+
+CPU 烟测会执行 `ascend-pip-check`、校验 `torch` 与 `torch-npu` 版本与父镜像约束完全一致并打印已安装的 PEFT 包版本。在 NPU 宿主机上，请先运行父镜像的 `src/ascend/tests/npu.sh`，再运行实际训练脚本验证算子支持。

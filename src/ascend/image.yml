@@ -5,23 +5,6 @@ dockerfile: src/ascend/Dockerfile
 context: .
 platforms:
 - linux/arm64
-inputs:
-- vendor/image-kit/scripts/system/system.sh
-- vendor/image-kit/scripts/dev/dev-tools.sh
-- vendor/image-kit/scripts/python/python-install.sh
-- vendor/image-kit/scripts/dev/cmake.sh
-- vendor/image-kit/scripts/python/ascend-pip-packages.sh
-- vendor/image-kit/assets/python-dev-requirements.txt
-- vendor/image-kit/scripts/dev/devshell.sh
-- vendor/image-kit/scripts/system/user.sh
-- vendor/image-kit/scripts/system/ssh.sh
-- vendor/image-kit/scripts/system/workspace.sh
-- vendor/image-kit/scripts/system/finalize-mirror.sh
-- vendor/image-kit/scripts/integrations/ascend-environment.sh
-- vendor/image-kit/assets/docker-entrypoint.sh
-- vendor/image-kit/assets/ascend-entrypoint.sh
-- vendor/image-kit/assets/ascend-pip-check.sh
-- src/ascend/tests/npu.sh
 publish: true
 variants:
 - id: 2.14.0-cann9.2.0-910b-ubuntu22.04-py3.12
@@ -41,5 +24,7 @@ variants:
       mode: key-only
   tests:
   - script: src/ascend/tests/smoke.sh
+    inputs:
+    - src/ascend/tests/npu.sh
     policy: required
     entrypoint: bash

@@ -5,7 +5,7 @@ set -euo pipefail
 test "$(uname -m)" = "aarch64"
 test "$(id -un)" = "root"
 test "$(id -u)" -eq 0
-test "${DEFAULT_USER}" = "root"
+test "${SSH_USER}" = "root"
 test "${PWD}" = "${WORKSPACE_DIR}"
 test "${WORKSPACE_DIR}" = "/work"
 test "${SSH_MODE}" = "key-only"
@@ -61,7 +61,7 @@ command -v nvim >/dev/null
 command -v eza >/dev/null
 command -v starship >/dev/null
 grep -Fq 'cmd = { "ty", "server" }' "${HOME}/.config/nvim/lua/configs/lspconfig.lua"
-grep -Fx 'AllowUsers root' /etc/ssh/sshd_config.d/99-dev-image.conf
+grep -Fx 'AllowUsers root' /etc/ssh/sshd_config.d/99-dev-image-user.conf
 
 # Exercise the real wrapper and SSH startup without opening an unauthenticated account.
 SSH_MODE=disabled /usr/local/bin/ascend-entrypoint python3 --version
@@ -69,12 +69,8 @@ if pgrep -x sshd >/dev/null; then
     echo "sshd must not start while SSH is disabled" >&2
     exit 1
 fi
-set +e
-SSH_MODE=key-only /usr/local/bin/ascend-entrypoint true
-status=$?
-set -e
-test "${status}" -eq 64
-SSH_MODE=key-only SSH_ALLOW_EMPTY_AUTHORIZED_KEYS=true /usr/local/bin/ascend-entrypoint true
+key_notice="$(SSH_MODE=key-only /usr/local/bin/ascend-entrypoint true 2>&1)"
+printf '%s\n' "${key_notice}" | grep -Fq "SSH awaits a public key"
 pgrep -x sshd >/dev/null
 pkill -x sshd
 set +e

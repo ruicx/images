@@ -20,17 +20,10 @@ services:
       - "8101:22"
     volumes:
       - ./mount:/work
-      - ./secret:/root/.ssh
+      - type: bind
+        source: "${SSH_CONFIG_DIR:-./secret}"
+        target: /root/.ssh
+        read_only: true
+        bind:
+          create_host_path: false
     command: sleep infinity
-
-# Usage
-# docker info --format '{{json .Runtimes}}'  # Confirm that ascend is registered.
-# mkdir -p src/ascend/secret
-# sudo chown 0:0 src/ascend/secret
-# sudo chmod 700 src/ascend/secret
-# export ASCEND_VISIBLE_DEVICES="$(
-#   find /dev -maxdepth 1 -regextype posix-extended -regex '/dev/davinci[0-9]+' \
-#     -printf '%f\n' | sed 's/^davinci//' | sort -n | paste -sd, -
-# )"
-# docker compose up -d
-# docker compose exec ascend zsh

@@ -41,7 +41,7 @@ RUN /tmp/image-scripts/user.sh \
       --groups "${DEFAULT_GROUPS}"
 
 COPY --chmod=0755 vendor/image-kit/scripts/system/ssh.sh /tmp/image-scripts/ssh.sh
-RUN /tmp/image-scripts/ssh.sh --default-user "${DEFAULT_USER}" --mode "${SSH_MODE}"
+RUN /tmp/image-scripts/ssh.sh --user "${DEFAULT_USER}" --mode "${SSH_MODE}"
 
 COPY --chmod=0755 vendor/image-kit/scripts/system/workspace.sh /tmp/image-scripts/workspace.sh
 RUN /tmp/image-scripts/workspace.sh --path "${WORKSPACE_DIR}" --owner "${DEFAULT_USER}"
@@ -63,7 +63,7 @@ COPY --chmod=0755 vendor/image-kit/assets/docker-entrypoint.sh /usr/local/bin/do
 COPY --chmod=0755 vendor/image-kit/assets/ascend-entrypoint.sh /usr/local/bin/ascend-entrypoint
 
 ENV EDITOR=vim \
-    DEFAULT_USER=${DEFAULT_USER} \
+    SSH_USER=${DEFAULT_USER} \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
     PACKAGE_MIRROR=${PACKAGE_MIRROR} \

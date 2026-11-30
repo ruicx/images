@@ -5,19 +5,6 @@ dockerfile: src/cuda/Dockerfile
 context: .
 platforms:
 - linux/amd64
-inputs:
-- vendor/image-kit/scripts/system/system.sh
-- vendor/image-kit/scripts/dev/dev-tools.sh
-- vendor/image-kit/scripts/python/python-install.sh
-- vendor/image-kit/scripts/dev/cmake.sh
-- vendor/image-kit/scripts/python/cuda-pip-packages.sh
-- vendor/image-kit/assets/python-dev-requirements.txt
-- vendor/image-kit/scripts/dev/devshell.sh
-- vendor/image-kit/scripts/system/user.sh
-- vendor/image-kit/scripts/system/ssh.sh
-- vendor/image-kit/scripts/system/workspace.sh
-- vendor/image-kit/scripts/system/finalize-mirror.sh
-- vendor/image-kit/assets/docker-entrypoint.sh
 publish: true
 variants:
 - id: 12.6.3-devel-ubuntu24.04
@@ -36,7 +23,7 @@ variants:
   mirror: upstream
   runtime:
     ssh:
-      mode: password
+      mode: key-only
   tests:
   - script: src/cuda/tests/smoke.sh
     policy: required
@@ -57,7 +44,7 @@ variants:
   mirror: upstream
   runtime:
     ssh:
-      mode: password
+      mode: key-only
   tests:
   - script: src/cuda/tests/smoke.sh
     policy: required

@@ -11,7 +11,7 @@ ARG TZ=Asia/Shanghai
 ARG CMAKE_VERSION=4.3.2
 ARG DEVSHELL=false
 ARG PACKAGE_MIRROR=upstream
-ARG SSH_MODE=password
+ARG SSH_MODE=key-only
 ARG WORKSPACE_DIR=/work
 
 LABEL org.opencontainers.image.description="Linux amd64 NVIDIA CUDA development environment"
@@ -41,7 +41,7 @@ RUN /tmp/image-scripts/user.sh \
 
 COPY --chmod=0755 vendor/image-kit/scripts/system/ssh.sh /tmp/image-scripts/ssh.sh
 RUN /tmp/image-scripts/ssh.sh \
-      --default-user "${DEFAULT_USER}" \
+      --user "${DEFAULT_USER}" \
       --mode "${SSH_MODE}"
 
 COPY --chmod=0755 vendor/image-kit/scripts/system/workspace.sh /tmp/image-scripts/workspace.sh
@@ -62,7 +62,7 @@ RUN /tmp/image-scripts/finalize-mirror.sh \
 COPY --chmod=0755 vendor/image-kit/assets/docker-entrypoint.sh /usr/local/bin/docker-entrypoint
 
 ENV EDITOR=vim \
-    DEFAULT_USER=${DEFAULT_USER} \
+    SSH_USER=${DEFAULT_USER} \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
     PACKAGE_MIRROR=${PACKAGE_MIRROR} \
